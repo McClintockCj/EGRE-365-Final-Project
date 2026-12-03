@@ -34,7 +34,7 @@ begin
     start_edge <= '1' when (start_prev = '0' and Start = '1') else '0';             --Mimic rising clock edge
     
                                                                                     --STATE REGISTER LOGIC STARTS HERE
-    state_register : process(clk)
+    state_register : process(clk, Reset)
     begin
         if (reset = '1') then
             current_state <= idle;
