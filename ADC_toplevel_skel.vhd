@@ -30,15 +30,29 @@ entity ADC_toplevel is
            AD2_SDA    : inout STD_LOGIC;
            LED        : inout	  STD_LOGIC_VECTOR(15 downto 0);
            SCL_ALT_IN : inout STD_LOGIC;
-           SDA_ALT_IN : inout STD_LOGIC;
-           TX         : out std_logic);
+           SDA_ALT_IN : inout STD_LOGIC);
 end ADC_toplevel;
 
 architecture Structural of ADC_toplevel is
+    --LCD signals
+    signal sclk : std_logic;
+    signal uart_tx_data_in      : std_logic_vector(7 downto 0);
+    signal write_to_uart_tx     : std_logic;
+    signal uart_tx_data_present : std_logic;
+    signal uart_tx_half_full    : std_logic;
+    signal uart_tx_full         : std_logic;
+    signal uart_tx_reset        : std_logic;
+    signal Temp_Data : std_logic_vector(15 downto 0);
+    signal TX : std_logic;
+    --
+    -- Signals used to define baud rate
+    --
+    signal baud_count   : integer range 0 to 100 := 0; 
+    signal en_16_x_baud : std_logic := '0';
 
     signal reset_pol_swap : std_logic;
+    signal decimal_temp : std_logic_vector(15 downto 0);
     type output_Character_array is array (0 to 16) of std_logic_vector(7 downto 0);
-
     
     signal out_string : output_Character_array := (x"1b",     --<ESC>
                                                    x"5b",     --"["
@@ -58,14 +72,6 @@ architecture Structural of ADC_toplevel is
                                                    x"20",     --" "
                                                    x"46");    --"F"
 
-    constant CLKS_PER_BIT : integer := 10416;    -- 100 MHz / 9600 baud
-    constant WAIT_CYCLES  : integer := 20000000; -- 0.2s pause between LCD updates
-    signal baud_cnt       : integer range 0 to CLKS_PER_BIT - 1 := 0;
-    signal bit_idx        : integer range 0 to 9 := 0;
-    signal char_idx       : integer range 0 to 16 := 0;
-    signal tx_frame       : std_logic_vector(9 downto 0) := (others => '1');
-    signal wait_cnt       : integer range 0 to WAIT_CYCLES := 0;
-    signal sending        : std_logic := '0';
 
 	begin
     
@@ -82,36 +88,57 @@ architecture Structural of ADC_toplevel is
 	PULLUP_SCL: PULLUP PORT MAP ( O=>AD2_SDA );
 
 
-    PMod_Inst : process(LED)
-        variable float_shell : integer;
-        variable tenths, ones, onesN: std_logic_vector(7 downto 0);
+    --Instantiate LCD controller------------------------------------------------------------------
+    
+    CLK_DIV : ENTITY work.clock_divider(behavior)
+	             Generic MAP(Divisor => 10)
+                 PORT MAP(clk => SYS_CLK, sclk => SCLK);
+                 
+    uart_ctl_sm : entity work.uart_control_sm(behavior)
+	  port map(clk => SCLK,
+	           reset => reset_pol_swap,
+			   tx_data => uart_tx_data_in,
+			   in_data => Temp_Data,
+			   buffer_write => write_to_uart_tx,
+			   buffer_reset => uart_tx_reset,
+			   buffer_data_present => uart_tx_data_present,
+			   buffer_half_full => uart_tx_half_full,
+			   buffer_full => uart_tx_full);
+			   
+    -----------------------------------------------------------------------------------------
+    -- RS232 (UART) baud rate 
+    -----------------------------------------------------------------------------------------
+    --
+    -- To set serial communication baud rate to 9600 with a 10MHz clock, count must be 64
+    -- see Baud rate calculator 
 
-    begin
-        float_shell := ((to_integer(unsigned(LED)) * 10) + 64) / 128;
-        
-        tenths := std_logic_vector(to_unsigned(((float_shell / 100) mod 10) + 48, 8));
-        ones := std_logic_vector(to_unsigned(((float_shell / 10) mod 10) + 48, 8));
-        onesN := std_logic_vector(to_unsigned(((float_shell / 1) mod 10) + 48, 8));
-        
-        out_string <= (x"1b",     --<ESC>
-                       x"5b",     --"["
-                       x"30",     --"0"
-                       x"6a",     --"j"
-                       x"20",     --" "
-                       x"54",     --"T"
-                       x"65",     --"e"
-                       x"6d",     --"m"
-                       x"70",     --"p"
-                       x"3d",     --"="
-                       tenths,     --"First X in XX.X0
-                       ones,     --"Second X in XX.X0
-                       x"2e",     --"."
-                       onesN,     --"Third X in XX.X0
-                       x"30",     --"0"
-                       x"20",     --" "
-                       x"43");    --"C"
-    end process;
-
+    baud_rate: process(SCLK)
+      begin
+      if rising_edge(SCLK) then
+        if baud_count = 64 then                    -- counts 65 states including zero - 10 MHz clock
+          baud_count <= 0;
+          en_16_x_baud <= '1';                     -- single cycle enable pulse
+         else
+          baud_count <= baud_count + 1;
+          en_16_x_baud <= '0';
+        end if;
+      end if;
+    end process baud_rate;
+    
+    LED <= Temp_Data;
+    
+    uart_tx_comp : entity work.uart_tx6(low_level_definition)
+      port map (data_in => uart_tx_data_in,
+                en_16_x_baud => en_16_x_baud,
+                serial_out => TX,
+                buffer_write => write_to_uart_tx,
+                buffer_data_present => uart_tx_data_present,
+                buffer_half_full => uart_tx_half_full,
+                buffer_full => uart_tx_full,
+                buffer_reset => uart_tx_reset,              
+                clk => SCLK);
+    
+    ---------------------------------------------------------------------------------------------
 
     ADT_Inst : entity work.ADT_Top_Level(Behavioral)
             generic map (
@@ -121,58 +148,10 @@ architecture Structural of ADC_toplevel is
             port map (
                 clk      => SYS_CLK,
                 Reset    => reset_pol_swap,
-                Data_Out => LED,                -- Drives LEDs' to keep logic
+                Data_Out => Temp_Data,                -- Drives LEDs' to keep logic
                 SDA      => AD2_SDA,
                 SCL      => AD2_SCL
             );
-
-----------------------------------------------------------
---AI UART CODE FOR TESTING
-----------------------------------------------------------
-
-    UART_Send : process(SYS_CLK)
-        begin
-            if rising_edge(SYS_CLK) then
-                if reset_pol_swap = '1' then
-                    TX       <= '1'; -- UART idle line is high
-                    sending  <= '0';
-                    baud_cnt <= 0;
-                    bit_idx  <= 0;
-                    char_idx <= 0;
-                    wait_cnt <= 0;
-                elsif sending = '0' then
-                    TX <= '1';
-                    if wait_cnt < WAIT_CYCLES then
-                        wait_cnt <= wait_cnt + 1;
-                    else
-                        wait_cnt <= 0;
-                        char_idx <= 0;
-                        bit_idx  <= 0;
-                        tx_frame <= '1' & out_string(0) & '0'; -- Stop bit & 8-bit char & Start bit
-                        sending  <= '1';
-                    end if;
-                else
-                    TX <= tx_frame(0);
-                    if baud_cnt < CLKS_PER_BIT - 1 then
-                        baud_cnt <= baud_cnt + 1;
-                    else
-                        baud_cnt <= 0;
-                        if bit_idx < 9 then
-                            bit_idx  <= bit_idx + 1;
-                            tx_frame <= '1' & tx_frame(9 downto 1); -- Shift LSB first
-                        else
-                            bit_idx <= 0;
-                            if char_idx < 16 then
-                                char_idx <= char_idx + 1;
-                                tx_frame <= '1' & out_string(char_idx + 1) & '0';
-                            else
-                                sending <= '0'; -- Finished all 17 bytes
-                            end if;
-                        end if;
-                    end if;
-                end if;
-            end if;
-        end process;
 
 end Structural;
 
