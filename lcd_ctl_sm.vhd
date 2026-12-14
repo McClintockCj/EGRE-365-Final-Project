@@ -4,6 +4,7 @@ use IEEE.numeric_std.all;
 
 entity uart_control_sm is
 	port(clk                 : in std_logic;
+	     temp_sw             : in std_logic;
 	     reset               : in std_logic;
 	     in_data             : in std_logic_vector(15 downto 0);
 	     tx_data             : out std_logic_vector(7 downto 0);
@@ -17,8 +18,8 @@ end uart_control_sm;
 architecture behavior of uart_control_sm is
 
   constant NO_CHARACTERS : integer := 17; --Change back to 17 for testing
-  constant NO_WAITS : integer := 10;  -- use for simulation
-  --constant NO_WAITS : integer := 2000000; -- use for synthesis
+  --constant NO_WAITS : integer := 10;  -- use for simulation
+  constant NO_WAITS : integer := 2000000; -- use for synthesis
   constant BYTE : integer := 8;
   type output_Character_array is array (0 to NO_CHARACTERS-1) of std_logic_vector(Byte-1 downto 0);
   signal out_string : output_character_array := (x"1b",     --<ESC>
@@ -35,9 +36,9 @@ architecture behavior of uart_control_sm is
                                                    x"00",     --"Second X in XX.X0
                                                    x"2e",     --"."
                                                    x"00",     --"Third X in XX.X0
-                                                   x"35",     --"5"
+                                                   x"30",     --"0"
                                                    x"20",     --" "
-                                                   x"46");    --"F"
+                                                   x"43");    --"C"
 
   type state_type is (START, WRITE, DONE, WRITE_WAIT);
   signal present_state, next_state : state_type;
@@ -46,33 +47,36 @@ architecture behavior of uart_control_sm is
 
 	begin
     
-    Digits : process(in_data)
+    Digits : process(in_data, temp_sw)
         variable int_shell : integer;
         variable tenths, ones, onesN: std_logic_vector(7 downto 0);
     begin
-        int_shell := to_integer(unsigned(in_data)) * 10 / 128;
+        if (temp_sw = '0') then
+            int_shell := to_integer(unsigned(in_data)) * 10 / 128;
+                
+            tenths := std_logic_vector(to_unsigned(((int_shell / 100) mod 10) + 48, 8));
+            ones := std_logic_vector(to_unsigned(((int_shell / 10) mod 10) + 48, 8));
+            onesN := std_logic_vector(to_unsigned(((int_shell / 1) mod 10) + 48, 8));
             
-        tenths := std_logic_vector(to_unsigned(((int_shell / 100) mod 10) + 48, 8));
-        ones := std_logic_vector(to_unsigned(((int_shell / 10) mod 10) + 48, 8));
-        onesN := std_logic_vector(to_unsigned(((int_shell / 1) mod 10) + 48, 8));
-        
-        out_string <= (x"1b",     --<ESC>
-                       x"5b",     --"["
-                       x"30",     --"0"
-                       x"6a",     --"j"
-                       x"20",     --" "
-                       x"54",     --"T"
-                       x"65",     --"e"
-                       x"6d",     --"m"
-                        x"70",     --"p"
-                       x"3d",     --"="
-                       tenths,     --"First X in XX.X0
-                       ones,     --"Second X in XX.X0
-                       x"2e",     --"."
-                       onesN,     --"Third X in XX.X0
-                       x"35",     --"5"
-                       x"20",     --" "
-                       x"46");    --"F"));
+            out_string(10) <= tenths;
+            out_string(11) <= ones;
+            out_string(13) <= onesN;
+            out_string(16) <= x"43";
+        else 
+            int_shell := to_integer(unsigned(in_data));
+            int_shell := int_shell * 10 / 128;
+            int_shell := (int_shell * 9 ) / 5 + 320; --320 because we scaled it so that we could grab the digits from an integer
+            
+            tenths := std_logic_vector(to_unsigned(((int_shell / 100) mod 10) + 48, 8));
+            ones := std_logic_vector(to_unsigned(((int_shell / 10) mod 10) + 48, 8));
+            onesN := std_logic_vector(to_unsigned(((int_shell / 1) mod 10) + 48, 8));
+            
+            
+            out_string(10) <= tenths;
+            out_string(11) <= ones;
+            out_string(13) <= onesN;
+            out_string(16) <= x"46";
+        end if;
     end process Digits;
     
     clocked : process(clk,reset)
