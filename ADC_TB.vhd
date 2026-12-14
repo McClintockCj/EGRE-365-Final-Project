@@ -50,6 +50,9 @@ begin
     CLK <= NOT CLK after 5ns;
 end process;
 
+--Generate switch signal to swap to fahrenheit
+SW_Sig <= '1' after 700 us;
+
 --Copied SCL Bus info from given TWI IP Core TB
 fsm_stim : process
 	   begin
@@ -73,37 +76,37 @@ fsm_stim : process
 		AD2_SDA_Sig <= 'H';
 
 -------------------------------------------------------------------------------------------------------------------------------
-------------------------------------- FIRST 2 BYTES - 0xA158 ------------------------------------------------------------------
+------------------------------------- FIRST 2 BYTES - 0x0C80 ------------------------------------------------------------------
 
-        AD2_SDA_Sig <= 'H';                    -- MSB (upper byte)
+        AD2_SDA_Sig <= '0';                    -- MSB (upper byte)
         waitclocks(AD2_SCL_SIG, 1);    
         AD2_SDA_Sig <= '0';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= '0';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= '0';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= '0';
-        waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= '0';
-        waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= '0';
-        waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';                    -- LSB
+        AD2_SDA_Sig <= '0';                    -- LSB
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= 'H';                    -- Release bus
 
         
         waitclocks(AD2_SCL_SIG, 1);            
-        AD2_SDA_Sig <= '0';                    -- MSB (lower byte)
-        waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= 'H';                    -- MSB (lower byte)
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= '0';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
@@ -117,19 +120,17 @@ fsm_stim : process
         wait until falling_edge(AD2_SDA_Sig) and (AD2_SCL_SIG = '1' or AD2_SCL_SIG = 'H');
         waitclocks(AD2_SCL_SIG, 9);
 -------------------------------------------------------------------------------------------------------------------------------
--------------------------------------SECOND 2 BYTES - 0xA41A ------------------------------------------------------------------
+-------------------------------------SECOND 2 BYTES - 0x0BE6 ------------------------------------------------------------------
        
         waitclocks(AD2_SCL_SIG, 10);            -- wait for transmission time
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);            -- wait for ack time
         AD2_SDA_Sig <= 'H';
                                        
-        AD2_SDA_Sig <= 'H';                    -- MSB (upper byte)
+        AD2_SDA_Sig <= '0';                    -- MSB (upper byte)
         waitclocks(AD2_SCL_SIG, 1);    
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
-        waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
@@ -138,23 +139,25 @@ fsm_stim : process
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= '0';                    -- LSB
+        AD2_SDA_Sig <= 'H';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= 'H';                    -- LSB
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= 'H';                    -- Release bus
 
   
         waitclocks(AD2_SCL_SIG, 1);            
-        AD2_SDA_Sig <= '0';                    -- MSB (lower byte)
-        waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= '0';
-        waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= '0';
+        AD2_SDA_Sig <= 'H';                    -- MSB (lower byte)
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= '0';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
@@ -166,24 +169,24 @@ fsm_stim : process
         wait until falling_edge(AD2_SDA_Sig) and (AD2_SCL_SIG = '1' or AD2_SCL_SIG = 'H');
         waitclocks(AD2_SCL_SIG, 9);
         -------------------------------------------------------------------------------------------------------------------------------
-        -------------------------------------THIRD 2 BYTES - 0xB25E -------------------------------------------------------------------
+        -------------------------------------THIRD 2 BYTES - 0x0E00 -------------------------------------------------------------------
                
         waitclocks(AD2_SCL_SIG, 10);            -- wait for transmission time
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);            -- wait for ack time
         AD2_SDA_Sig <= 'H';
                                         
-        AD2_SDA_Sig <= 'H';                    -- MSB (upper byte)
+        AD2_SDA_Sig <= '0';                    -- MSB (upper byte)
         waitclocks(AD2_SCL_SIG, 1);    
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
-        waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
-        waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= 'H';
+        waitclocks(AD2_SCL_SIG, 1);
+        AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= 'H';
         waitclocks(AD2_SCL_SIG, 1);
@@ -195,17 +198,17 @@ fsm_stim : process
         waitclocks(AD2_SCL_SIG, 1);            
         AD2_SDA_Sig <= '0';                    -- MSB (lower byte)
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
-        AD2_SDA_Sig <= 'H';
+        AD2_SDA_Sig <= '0';
         waitclocks(AD2_SCL_SIG, 1);
         AD2_SDA_Sig <= '0';                    -- LSB (lower byte)
         waitclocks(AD2_SCL_SIG, 1);
